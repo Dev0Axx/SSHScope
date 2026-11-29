@@ -144,8 +144,26 @@
   border-radius: 6px;
   background: var(--subtle);
 }
-.segment button { min-width: 31px; font-size: 11px; }
-.segment button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); opacity: 1; }
+.header-choice {
+  display: inline-grid;
+  place-items: center;
+  min-width: 31px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding-inline: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.header-choice svg { width: 16px; height: 16px; }
+.header-choice[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.header-choice:enabled:hover { border-color: var(--line); }
+.header-choice[aria-pressed="false"]:enabled:hover { background: var(--hover); color: var(--ink); }
+.header-choice:enabled:active { border-color: currentColor; }
+.header-choice:disabled { cursor: not-allowed; }
+.header-choice[aria-pressed="false"]:disabled { opacity: .55; }
+.header-choice:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sidebar { background: var(--shell); border-right: 1px solid var(--line); padding: 20px 12px; overflow-y: auto; }
 .sidebar nav { display: grid; gap: 5px; }
 .nav-item {
@@ -499,7 +517,7 @@ tbody tr:hover { background: var(--hover); }
   .app-header { padding-inline: 8px; gap: 5px; }
   .brand { gap: 6px; font-size: 13px; }
   .header-controls { gap: 3px; }
-  .segment button { min-width: 24px; padding-inline: 4px; }
+  .header-choice { min-width: 24px; padding-inline: 4px; }
 }
 
 .hosts-table { min-width: 710px; table-layout: fixed; }

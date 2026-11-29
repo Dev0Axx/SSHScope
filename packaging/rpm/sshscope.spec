@@ -5,7 +5,7 @@
 %global __brp_strip_comment_note %{nil}
 
 Name:           sshscope
-Version:        0.1.0
+Version:        0.1.1
 Release:        %{!?sshscope_release:1}%{?sshscope_release}%{?dist}
 Summary:        Local web interface for inspecting OpenSSH resources
 License:        MIT AND Apache-2.0 AND BSD-3-Clause AND ISC

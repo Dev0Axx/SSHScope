@@ -104,7 +104,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-version=${SSHSCOPE_VERSION:-0.1.0-dev}
+version=${SSHSCOPE_VERSION:-0.1.1-dev}
 [[ $version =~ ^[[:alnum:].+_-]+$ ]] || fail "invalid SSHSCOPE_VERSION"
 (
     cd -- "$repo"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed inconsistent appearance of theme and language selectors.
+- Clarified current and future platform support.
+- Updated documentation screenshots.
+
 ## 0.1.0
 
 First release of SSHScope for Linux.

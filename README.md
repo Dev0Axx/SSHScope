@@ -12,6 +12,10 @@ SSHScope is a local, read-only browser interface for inventorying OpenSSH keys a
 
 SSHScope aims to be a lightweight, local OpenSSH-native tool for the daily work of developers, system administrators, and DevOps engineers. Its principles are OpenSSH compatibility, a small runtime, local-first operation, security by design, automation, and preserving existing SSH files and workflows after removal. It runs without Electron, telemetry, accounts, mandatory cloud services, or external databases.
 
+## Platform Support
+
+SSHScope currently provides official packages for Fedora Linux. Fedora is the first officially supported platform. Support for other Linux distributions, including Debian and Ubuntu, is planned. Windows support may be explored in the future. Linux remains the primary development focus.
+
 ## Roadmap for v1.0
 
 | Area | Planned capabilities |
@@ -56,8 +60,8 @@ These screenshots use generated test keys and a synthetic OpenSSH configuration.
 Download the RPM for your architecture from [GitHub Releases](https://github.com/Dev0Axx/SSHScope/releases). Compare its SHA-256 digest with the release notes and install the downloaded file with administrator privileges:
 
 ```sh
-sha256sum ./sshscope-0.1.0-1.fc45.x86_64.rpm
-dnf install ./sshscope-0.1.0-1.fc45.x86_64.rpm
+sha256sum ./sshscope-0.1.1-1.fc45.x86_64.rpm
+dnf install ./sshscope-0.1.1-1.fc45.x86_64.rpm
 ```
 
 On ARM64, use the file ending in `.aarch64.rpm`. For migration from SSH Manager, stop its old user service with `systemctl --user disable --now ssh-manager.service` to release port 8484. Use the old checkout’s installer for optional removal. To migrate settings, copy `ssh-manager/settings.json` to `sshscope/settings.json` in your XDG config directory before launching SSHScope, if the destination does not exist. SSHScope leaves the old files intact.
@@ -91,7 +95,7 @@ The build uses Go 1.27.4 or a compatible newer version, Node.js 22.12+ on the 22
 
 ```sh
 arch=$(uname -m)
-./scripts/build-release.sh 0.1.0 "$arch" "dist/release/$arch"
+./scripts/build-release.sh 0.1.1 "$arch" "dist/release/$arch"
 "dist/release/$arch/sshscope" --version
 "dist/release/$arch/sshscope" serve
 ```

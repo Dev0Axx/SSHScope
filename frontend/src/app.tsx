@@ -34,20 +34,20 @@ function Header() {
     </NavLink>
     <div className="header-controls">
       <div className="segment" role="group" aria-label={text.language}>
-        {languages.map((option) => <Button key={option} variant="ghost" size="compact"
+        {languages.map((option) => <button type="button" key={option} className="header-choice"
           aria-label={text[option === "ru" ? "russian" : "english"]} aria-pressed={language === option}
           disabled={locked} onClick={() => { if (option !== prefs.language) change({ language: option }); }}>
           {option.toUpperCase()}
-        </Button>)}
+        </button>)}
       </div>
       <div className="segment" role="group" aria-label={text.theme}>
         {themes.map((name) => {
           const Icon = themeIcons[name];
-          return <Button key={name} variant="ghost" size="compact"
+          return <button type="button" key={name} className="header-choice"
             aria-label={text[name]} aria-pressed={prefs.theme === name} title={text[name]}
             disabled={locked} onClick={() => { if (name !== prefs.theme) change({ theme: name }); }}>
             <Icon aria-hidden="true" />
-          </Button>;
+          </button>;
         })}
       </div>
       {phase === "ready" && <Button variant="ghost" size="icon" onClick={logout} aria-label={text.signOut} title={text.signOut}>
