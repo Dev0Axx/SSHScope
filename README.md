@@ -1,0 +1,137 @@
+# SSHScope
+
+<img src="packaging/icons/sshscope.svg" width="60" height="60" alt="SSHScope logo">
+
+SSHScope is a local, read-only browser interface for inventorying OpenSSH keys and client configurations on Linux. It gives you one place to inspect declared hosts, see which key files they reference, and catch scan problems across registered sources.
+
+[Releases](https://github.com/Dev0Axx/SSHScope/releases) · [Русский](README.ru.md)
+
+**v0.1.0 measurements:** 10.38 MB binary / 3.56 MB RPM (x86_64) · 10.1 MiB idle RSS · 2.89 ms median HTTP readiness · no required cloud service or external database.
+
+## Project Vision
+
+SSHScope aims to be a lightweight, local OpenSSH-native tool for the daily work of developers, system administrators, and DevOps engineers. Its principles are OpenSSH compatibility, a small runtime, local-first operation, security by design, automation, and preserving existing SSH files and workflows after removal. It runs without Electron, telemetry, accounts, mandatory cloud services, or external databases.
+
+## Roadmap for v1.0
+
+| Area | Planned capabilities |
+| --- | --- |
+| Keys | Discovery, generation, import and export, fingerprints, algorithms, permission checks, duplicates, ssh-agent integration. |
+| Hosts | Creation, editing and grouping, IdentityFile, ProxyJump, users and ports, quick connect and reachability. |
+| Tunnels | Local, remote and dynamic forwarding, start and stop, reconnection, autostart and monitoring. |
+| Configuration | Safe edits to Host, Match and Include, preview, validation, backups and rollback. |
+| Security | Key and configuration checks, connection diagnostics and known_hosts management. |
+| Automation | CLI for core operations, machine-readable output and scripting. |
+| Distribution | RPM and DEB for amd64 and arm64, automated builds and releases. |
+
+This is a preliminary roadmap. The v0.1.0 features are listed separately below.
+
+## Features v0.1.0
+
+- **Overview** shows the last scan, key and host counts, and diagnostics.
+- **Keys** groups matching public and private key files by fingerprint. It shows key metadata, certificates, and declared host bindings.
+- **Hosts** shows literal aliases and declared parameters, including `Include`, `IdentityFile`, `ProxyJump`, and forwarding directives.
+- **Sources** lets you register files and directories or change which ones are scanned.
+- **Settings** provides English and Russian translations, three themes, and session controls.
+- **Desktop and CLI** open an authenticated browser tab through the user systemd service.
+
+## Screenshots
+
+These screenshots use generated test keys and a synthetic OpenSSH configuration.
+
+![Overview with synthetic keys and hosts](docs/screenshots/overview.png)
+
+![Key inventory with synthetic keys](docs/screenshots/keys.png)
+
+![Hosts page with a synthetic OpenSSH declaration](docs/screenshots/hosts.png)
+
+## Requirements
+
+- Fedora Linux on x86_64 or aarch64 for the release RPMs, with Linux kernel 5.6 or later and support for `openat2`.
+- A regular user session with systemd and a working `XDG_RUNTIME_DIR`.
+- A default browser that can open a private local HTML file through `xdg-open`. Sandboxed browsers may need access through the desktop file handler.
+
+## Install and open
+
+Download the RPM for your architecture from [GitHub Releases](https://github.com/Dev0Axx/SSHScope/releases). Compare its SHA-256 digest with the release notes and install the downloaded file with administrator privileges:
+
+```sh
+sha256sum ./sshscope-0.1.0-1.fc45.x86_64.rpm
+dnf install ./sshscope-0.1.0-1.fc45.x86_64.rpm
+```
+
+On ARM64, use the file ending in `.aarch64.rpm`. For migration from SSH Manager, stop its old user service with `systemctl --user disable --now ssh-manager.service` to release port 8484. Use the old checkout’s installer for optional removal. To migrate settings, copy `ssh-manager/settings.json` to `sshscope/settings.json` in your XDG config directory before launching SSHScope, if the destination does not exist. SSHScope leaves the old files intact.
+
+As your regular user, launch **SSHScope** from the application menu or run:
+
+```sh
+sshscope open
+```
+
+The CLI starts the user service if needed, waits for its private control socket, and opens a browser session. Running `sshscope` with no arguments does the same.
+
+### Manage the user service
+
+```sh
+systemctl --user enable --now sshscope.service   # Optional login autostart
+sshscope status
+sshscope restart
+systemctl --user stop sshscope.service
+systemctl --user disable --now sshscope.service
+journalctl --user -u sshscope.service
+```
+
+To update, run `dnf upgrade ./<new-package>.rpm` with administrator privileges. If the old process is still running after the upgrade, run `systemctl --user daemon-reload` and `systemctl --user try-restart sshscope.service`. Open a new tab with `sshscope open` after restarting.
+
+To remove the package, disable and stop the service as above and run `dnf remove sshscope` with administrator privileges. Settings and SSH files remain available. If you started the service directly with `sshscope serve`, stop it using Ctrl+C in that terminal.
+
+## Build from source
+
+The build uses Go 1.27.4 or a compatible newer version, Node.js 22.12+ on the 22 branch or Node.js 24+, and npm.
+
+```sh
+arch=$(uname -m)
+./scripts/build-release.sh 0.1.0 "$arch" "dist/release/$arch"
+"dist/release/$arch/sshscope" --version
+"dist/release/$arch/sshscope" serve
+```
+
+In another terminal in the same user session, run `"dist/release/$arch/sshscope" open`. For a per-user checkout installation, use `./scripts/local-install.sh install`. See the [RPM build and lifecycle guide](packaging/rpm/README.md) for packaging prerequisites, cross-builds, and verification.
+
+## Architecture and security
+
+A single Go process serves the embedded React interface over loopback HTTP and listens on a private Unix socket. The CLI uses that socket to obtain a short-lived, single-use browser launch. Browser sessions expire on restart. SSHScope checks the origin and scope of requests and keeps private key contents out of browser responses.
+
+Scans read registered files through Linux `openat2`, reject symlinks in those paths, and apply resource limits. SSHScope never executes SSH configuration commands. Application settings are stored separately using XDG directories. See the [architecture](ARCHITECTURE.md), [API contract](API.md), and [backend report](BACKEND_REPORT.md) for details.
+
+## Known limitations
+
+- Configuration inspection is static. It shows declarations and file associations. It does not calculate the effective OpenSSH configuration or verify network reachability.
+- SSH key generation, SSH connections, SSH agent management, and active tunnels are outside this release.
+- Only one service can bind loopback port 8484 per network namespace, even when users have separate sessions.
+- Local HTTP assumes a trusted desktop and user account. It is intended for same-machine access.
+
+## License
+
+SSHScope is released under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES) for the bundled software and [CHANGELOG.md](CHANGELOG.md) for release history.
+
+## Performance
+
+Daemon timings were taken on Fedora 45 x86_64 and exclude the browser. ARM64 measurements cover artifact sizes only. See [BENCHMARKS.md](BENCHMARKS.md) for the environment and reproduction details.
+
+JS and CSS: 411,794 B raw and 122,849 B gzip. Idle: 10 FDs, MemoryCurrent 3,760,128 B and MemoryPeak 4,321,280 B in a separate run. Discovery of 5 / 25 / 50 pairs: 0.193 / 0.931 / 1.924 ms. Line-budget stress scan: 19.958 ms. After 1,000 requests, RSS was 16,808 KiB and the FD count returned to 10 after two seconds.
+
+### Performance targets for v1.0
+
+These are engineering targets. Actual results depend on the hardware and workload.
+
+| Metric | v0.1.0 | v1.0 target |
+| --- | ---: | ---: |
+| Binary / RPM x86_64 | 10.38 / 3.56 MB | ≤ 15 / 5 MB |
+| Binary / RPM aarch64 | 9.70 / 3.18 MB | ≤ 15 / 5 MB |
+| Idle RSS | 10.1 MiB | ≤ 30 MiB |
+| Idle CPU | 0% (30 s) | ≤ 0.1% |
+| HTTP readiness | 2.89 ms | ≤ 100 ms |
+| Scan 50 key pairs | 1.924 ms | ≤ 20 ms |
+| External databases | 0 | 0 |
+| Required outbound requests | 0 | 0 |

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SSHScope
+Comment=Inspect local OpenSSH keys and configuration
+Comment[ru]=Просмотр локальных ключей и конфигураций OpenSSH
+Exec=sshscope open
+Icon=sshscope
+Terminal=false
+Categories=Network;Utility;
