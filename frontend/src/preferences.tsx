@@ -9,7 +9,7 @@ type UIState = {
   prefs: Preferences; language: "en" | "ru"; text: typeof messages.en;
   busy: boolean; notice?: MessageKey; change: (patch: Partial<Preferences>) => void;
 };
-export const themes: readonly Theme[] = ["light", "medium", "dark"];
+export const themes: readonly Theme[] = ["light", "medium", "dark", "nord", "sand"];
 export const languages: readonly Language[] = ["ru", "en"];
 
 const UIContext = createContext<UIState | null>(null);

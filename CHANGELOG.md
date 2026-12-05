@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.3
+
+- Appearance and language controls moved from the header to the Settings
+  page. The header now carries only the brand link and the session sign-out
+  button.
+- Nord and Sand join Light, Graphite, and Dark as the five selectable
+  themes. The Settings appearance panel presents every theme as a card with
+  a miniature schematic preview built from the theme's palette tokens; the
+  active theme is marked with an accent border and a check. The theme grid
+  adapts to narrow viewports.
+- The Sand palette was refined for contrast, including a dedicated backdrop
+  token. The Light, Graphite, and Dark palettes are unchanged.
+- The internal theme ID `medium` still identifies Graphite and remains the
+  default, so settings written by earlier versions load without migration
+  and OpenSSH behavior is unaffected.
+- Known limitation: settings saved with the Nord or Sand theme are rejected
+  by v0.1.2, which accepts only `light`, `medium`, and `dark`. Downgrading
+  to v0.1.2 requires resetting `ui.theme` in the settings file by hand;
+  the file is never modified automatically.
+- Release measurements are recorded in BENCHMARKS.md. The discovery pipeline
+  is unchanged from v0.1.2; only the frontend, settings validation, and
+  packaging differ.
+
 ## 0.1.2
 
 - Recursive discovery: registered directory sources are traversed recursively

@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { Database, KeyRound, LayoutDashboard, LogOut, Moon, Network, PanelsTopLeft, Settings2, Sun, Terminal, Waypoints } from "lucide-react";
+import { Database, KeyRound, LayoutDashboard, LogOut, Network, Settings2, Terminal, Waypoints } from "lucide-react";
 import { useHealth } from "./health";
 import type { Health } from "./health";
 import { Button } from "./components/ui/button";
@@ -7,7 +7,7 @@ import { DiscoveryProvider } from "./discovery";
 import { Hosts } from "./hosts";
 import { Keys } from "./keys";
 import { Overview } from "./overview";
-import { languages, themes, PreferencesProvider, usePreferences } from "./preferences";
+import { PreferencesProvider, usePreferences } from "./preferences";
 import { Settings } from "./settings";
 import { Sources } from "./sources";
 import { SessionProvider, useSession } from "./session";
@@ -21,39 +21,19 @@ const pages = [
   { path: "/settings", label: "settings", icon: Settings2 },
 ] as const;
 
-const themeIcons = { light: Sun, medium: PanelsTopLeft, dark: Moon };
-
 function Header() {
-  const { prefs, language, busy, change, text } = usePreferences();
+  const { text } = usePreferences();
   const { phase, logout } = useSession();
-  const locked = phase !== "ready" || busy;
   return <header className="app-header">
     <NavLink className="brand" to="/">
       <span className="brand-icon"><Terminal size={19} strokeWidth={2} aria-hidden="true" /></span>
       <span>{text.brand}</span>
     </NavLink>
-    <div className="header-controls">
-      <div className="segment" role="group" aria-label={text.language}>
-        {languages.map((option) => <button type="button" key={option} className="header-choice"
-          aria-label={text[option === "ru" ? "russian" : "english"]} aria-pressed={language === option}
-          disabled={locked} onClick={() => { if (option !== prefs.language) change({ language: option }); }}>
-          {option.toUpperCase()}
-        </button>)}
-      </div>
-      <div className="segment" role="group" aria-label={text.theme}>
-        {themes.map((name) => {
-          const Icon = themeIcons[name];
-          return <button type="button" key={name} className="header-choice"
-            aria-label={text[name]} aria-pressed={prefs.theme === name} title={text[name]}
-            disabled={locked} onClick={() => { if (name !== prefs.theme) change({ theme: name }); }}>
-            <Icon aria-hidden="true" />
-          </button>;
-        })}
-      </div>
-      {phase === "ready" && <Button variant="ghost" size="icon" onClick={logout} aria-label={text.signOut} title={text.signOut}>
+    {phase === "ready" && <div className="header-controls">
+      <Button variant="ghost" size="icon" onClick={logout} aria-label={text.signOut} title={text.signOut}>
         <LogOut aria-hidden="true" />
-      </Button>}
-    </div>
+      </Button>
+    </div>}
   </header>;
 }
 

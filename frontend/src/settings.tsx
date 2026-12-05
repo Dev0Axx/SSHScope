@@ -1,8 +1,42 @@
-import { Globe2, Info, LogOut, Palette, ShieldCheck } from "lucide-react";
+import { Check, Globe2, Info, LogOut, Palette, ShieldCheck } from "lucide-react";
+import type { Theme } from "./api";
 import { Button } from "./components/ui/button";
 import type { Health } from "./health";
 import { languages, themes, usePreferences } from "./preferences";
 import { useSession } from "./session";
+
+// Schematic previews mirror the CSS palette tokens (canvas, shell, panel,
+// line, accent) so each theme is recognizable before it is selected.
+const themePreviews: Record<Theme, { canvas: string; shell: string; panel: string; line: string; accent: string }> = {
+  light: { canvas: "#f4f5f7", shell: "#fbfbfc", panel: "#ffffff", line: "#d9dfe7", accent: "#30539c" },
+  medium: { canvas: "#303238", shell: "#27292e", panel: "#292b31", line: "#41444e", accent: "#b6caff" },
+  dark: { canvas: "#101114", shell: "#16171b", panel: "#18191d", line: "#30323d", accent: "#adbeff" },
+  nord: { canvas: "#2e3440", shell: "#252b36", panel: "#3b4252", line: "#4c566a", accent: "#88c0d0" },
+  sand: { canvas: "#f2ede4", shell: "#e9e1d3", panel: "#faf6ee", line: "#d9cdbb", accent: "#a68b60" },
+};
+
+function ThemePreview({ theme }: { theme: Theme }) {
+  const c = themePreviews[theme];
+  return <svg className="theme-preview" viewBox="0 0 64 40" aria-hidden="true" focusable="false">
+    <rect width="64" height="40" fill={c.canvas} />
+    <rect width="64" height="8" fill={c.shell} />
+    <rect y="8" width="64" height="1" fill={c.line} />
+    <rect width="16" height="31" y="9" fill={c.shell} />
+    <rect x="16" y="9" width="1" height="31" fill={c.line} />
+    <rect x="3" y="12" width="10" height="4" rx="1.5" fill={c.accent} />
+    <rect x="3" y="19.5" width="7" height="2" rx="1" fill={c.line} />
+    <rect x="3" y="24" width="7" height="2" rx="1" fill={c.line} />
+    <rect x="19.5" y="12" width="20" height="22" rx="2" fill={c.panel} stroke={c.line} />
+    <rect x="22" y="15" width="9" height="3.5" rx="1" fill={c.accent} />
+    <rect x="22" y="21.5" width="15" height="2" rx="1" fill={c.line} />
+    <rect x="22" y="26" width="11" height="2" rx="1" fill={c.line} />
+    <rect x="42.5" y="12" width="19" height="22" rx="2" fill={c.panel} stroke={c.line} />
+    <rect x="45" y="15" width="12" height="2" rx="1" fill={c.line} />
+    <rect x="45" y="19.5" width="14" height="2" rx="1" fill={c.line} />
+    <circle cx="47" cy="27" r="2" fill={c.accent} />
+    <rect x="51" y="26" width="8" height="2" rx="1" fill={c.line} />
+  </svg>;
+}
 
 export function Settings({ health }: { health: Health }) {
   const { prefs, language, busy, change, text } = usePreferences();
@@ -17,14 +51,16 @@ export function Settings({ health }: { health: Health }) {
         <div className="panel-heading with-icon">
           <Palette size={17} aria-hidden="true" /><h2 id="appearance-heading">{text.appearance}</h2>
         </div>
-        <div className="settings-row">
+        <div className="settings-row settings-theme-row">
           <div className="settings-label"><Palette size={15} aria-hidden="true" /><span>{text.theme}</span></div>
-          <div className="settings-options" role="group" aria-label={text.theme}>
-            {themes.map((theme) => <Button key={theme} size="compact" variant="outline"
+          <div className="theme-grid" role="group" aria-label={text.theme}>
+            {themes.map((theme) => <button type="button" key={theme} className="theme-card"
               aria-pressed={prefs.theme === theme} disabled={disabled}
               onClick={() => { if (prefs.theme !== theme) change({ theme }); }}>
-              {text[theme]}
-            </Button>)}
+              {prefs.theme === theme && <span className="theme-check" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}
+              <ThemePreview theme={theme} />
+              <span>{text[theme]}</span>
+            </button>)}
           </div>
         </div>
         <div className="settings-row">

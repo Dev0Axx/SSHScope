@@ -8,6 +8,8 @@ const (
 	ThemeLight  Theme = "light"
 	ThemeMedium Theme = "medium"
 	ThemeDark   Theme = "dark"
+	ThemeNord   Theme = "nord"
+	ThemeSand   Theme = "sand"
 )
 
 type Language string
@@ -30,7 +32,7 @@ type UIPatch struct {
 }
 
 func (t Theme) valid() bool {
-	return t == ThemeLight || t == ThemeMedium || t == ThemeDark
+	return t == ThemeLight || t == ThemeMedium || t == ThemeDark || t == ThemeNord || t == ThemeSand
 }
 
 func (l Language) valid() bool {

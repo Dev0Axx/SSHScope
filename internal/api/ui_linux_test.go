@@ -27,7 +27,7 @@ func TestPreferencesPersistWithSources(t *testing.T) {
 	bad := signedRequest(session, "PATCH", endpoint, `{"theme":"dark"}`)
 	bad.Header.Del(RequestHeader)
 	requireError(t, call(handler, bad), 403, "csrf_rejected")
-	for _, body := range []string{`{}`, `{"theme":""}`, `{"theme":"blue"}`, `{"language":"fr"}`} {
+	for _, body := range []string{`{}`, `{"theme":""}`, `{"theme":"blue"}`, `{"theme":"graphite"}`, `{"language":"fr"}`} {
 		requireError(t, call(handler, signedRequest(session, "PATCH", endpoint, body)), 400, "invalid_preferences")
 	}
 	for _, body := range []string{
@@ -39,7 +39,7 @@ func TestPreferencesPersistWithSources(t *testing.T) {
 	if _, err := deps.Registry.Register(filepath.Join(home, "synthetic"), sources.Directory, sources.All, false); err != nil {
 		t.Fatal(err)
 	}
-	for _, body := range []string{`{"theme":"dark"}`, `{"language":"ru"}`} {
+	for _, body := range []string{`{"theme":"nord"}`, `{"theme":"sand"}`, `{"theme":"dark"}`, `{"language":"ru"}`} {
 		if out := call(handler, signedRequest(session, "PATCH", endpoint, body)); out.Code != http.StatusOK {
 			t.Fatalf("preferences update returned %d: %s", out.Code, out.Body)
 		}
@@ -50,6 +50,12 @@ func TestPreferencesPersistWithSources(t *testing.T) {
 	}
 	if prefs := reopened.UI(); prefs.Theme != settings.ThemeDark || prefs.Language != settings.LanguageRU || len(reopened.List()) != 2 {
 		t.Fatalf("unexpected persisted preferences or sources: %+v", prefs)
+	}
+	for _, theme := range []settings.Theme{settings.ThemeLight, settings.ThemeMedium, settings.ThemeNord, settings.ThemeSand} {
+		out := call(handler, signedRequest(session, "PATCH", endpoint, `{"theme":"`+string(theme)+`"}`))
+		if got := parseResponse[uiDTO](t, out, http.StatusOK); got.Theme != theme {
+			t.Fatalf("theme %q was not applied: %+v", theme, got)
+		}
 	}
 	if err := reopened.Remove(sources.DefaultID); err != nil {
 		t.Fatal(err)

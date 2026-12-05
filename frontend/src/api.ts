@@ -1,4 +1,4 @@
-export type Theme = "light" | "medium" | "dark";
+export type Theme = "light" | "medium" | "dark" | "nord" | "sand";
 export type Language = "ru" | "en";
 export type Preferences = { theme: Theme; language?: Language };
 export type Source = { id: string; path: string; kind: "directory" | "file"; purpose: "all" | "keys" | "configs"; isDefault: boolean; disabled: boolean };

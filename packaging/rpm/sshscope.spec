@@ -5,7 +5,7 @@
 %global __brp_strip_comment_note %{nil}
 
 Name:           sshscope
-Version:        0.1.2
+Version:        0.1.3
 Release:        %{!?sshscope_release:1}%{?sshscope_release}%{?dist}
 Summary:        Local web interface for inspecting OpenSSH resources
 License:        MIT AND Apache-2.0 AND BSD-3-Clause AND ISC
@@ -59,6 +59,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/sshscope.desktop
 %license LICENSE THIRD_PARTY_NOTICES
 
 %changelog
+* Sat Dec 05 2026 SSHScope contributors - %{version}-%{release}
+- Centralize appearance and language preferences in Settings with five themes.
+
 * Sat Dec 05 2026 SSHScope contributors - %{version}-%{release}
 - Add recursive discovery of nested SSH resources with bounded traversal budgets.
 

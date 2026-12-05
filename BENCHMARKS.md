@@ -1,7 +1,7 @@
 # SSHScope benchmarks
 
 Measurements across releases. Sections are labelled with the release they
-describe; the current release figures are in "v0.1.2 release measurements"
+describe; the current release figures are in "v0.1.3 release measurements"
 below. Unless a section says otherwise, figures describe the v0.1.0 baseline.
 
 ## Environment
@@ -279,3 +279,134 @@ deltas are within run-to-run noise; idle RSS 10,356 → 10,148 KiB; idle CPU
 4,321,280 → 3,309,568 B, both lower. The recursive traversal adds no
 measured idle cost, consistent with the bounded budgets: traversal happens
 during scans, not at rest.
+
+## v0.1.3 release measurements
+
+Final artefact and daemon measurements for the v0.1.3 release. Same host,
+toolchain and synthetic fixtures as the sections above: synthetic Ed25519
+key pairs, `.example.test` aliases and an Include-driven configuration,
+generated before any measurement. Every runtime measurement ran the daemon
+in a fresh user and network namespace (`unshare` with
+`CLONE_NEWUSER|CLONE_NEWNET`, own uid/gid map, loopback brought up
+in-process) so it could bind `127.0.0.1:8484` without touching the installed
+user service, which was never stopped or modified. The discovery pipeline
+source is unchanged from v0.1.2; only the frontend, settings validation and
+packaging differ, so the discovery figures below measure the same code on a
+different release tree.
+
+### Artifacts
+
+| Metric | x86_64 | aarch64 |
+| --- | ---: | ---: |
+| Release binary | 10,391,712 B | 9,699,488 B |
+| Fedora 45 RPM, rounded | 3.57 MB | 3.19 MB |
+
+Reproduce with `scripts/build-release.sh 0.1.3 <arch> <dir>` and
+`packaging/rpm/build.sh` per architecture, then `stat -c %s`. The x86_64
+build is byte-reproducible: a rebuild from the release tree produced an
+identical SHA-256. The aarch64 binary is byte-size-identical to the v0.1.0
+and v0.1.2 artifacts because of arm64 linker alignment; its content is
+verified as v0.1.3 by the embedded version string and the Nord and Sand
+theme previews in the embedded frontend. The JS and CSS assets total
+414,459 B uncompressed and 123,528 B when compressed separately with
+`gzip -n -9`.
+
+### Daemon runtime
+
+| Check | Result |
+| --- | ---: |
+| HTTP readiness, median of 10 fresh starts | 3.195 ms |
+| Process RSS at idle, median of 5 samples | 9,984 KiB |
+| Open FDs at idle | 11 |
+| Process CPU at idle, 30 s | 0 ticks observed |
+| systemd MemoryCurrent at idle | 3,026,944 B |
+| systemd MemoryPeak, startup through idle sample | 3,293,184 B |
+
+Readiness follows the v0.1.2 procedure: private XDG home, configuration and
+runtime directory; start the timer before launching `sshscope serve`; poll
+the control socket approximately every 1 ms until it returns the origin,
+then fetch `GET /api/v1/health` on loopback with its canonical Host and stop
+the timer after the successful response. The ten samples spanned
+2.840–5.733 ms.
+
+RSS is the median of five fresh namespace runs sampled one second after
+readiness; the samples spanned 9,792–10,256 KiB. The scope runs below
+reported daemon RSS around 9,540–9,544 KiB, roughly 4% lower; the release
+figure reports the namespace median so readiness, RSS, FD and CPU come from
+one consistent measurement path.
+
+The idle FD count is 11, the same composition as v0.1.2: three standard
+descriptors, one eventpoll, one eventfd, three sockets (HTTP listener,
+control listener, IPv6 loopback reservation), the instance lock, the runtime
+directory descriptor, and one cgroup `cpu.max` descriptor held in this
+measurement environment.
+
+CPU is the change in utime plus stime over a 30-second idle window divided
+by `getconf CLK_TCK`; the observed zero is a measurement at one scheduler
+tick of resolution, as in the baseline.
+
+Cgroup values were sampled in separate runs: the daemon was the sole process
+of a transient user scope (`systemd-run --user --scope`) launched through a
+small C launcher that sets up the namespace and `execve`s the daemon, so no
+harness memory contaminates the counters. `memory.current` and
+`memory.peak` were read from the scope one second after the daemon printed
+its ready line; median of three runs (current 2,674,688–3,293,184 B, peak
+3,051,520–3,620,864 B). Cgroup memory and process RSS measure different
+things and were sampled in separate runs, as in the v0.1.2 baseline.
+
+Against v0.1.2: readiness 3.026 → 3.195 ms and the scan-time deltas are
+within run-to-run noise; idle RSS 10,148 → 9,984 KiB; idle CPU 0 → 0 ticks;
+MemoryCurrent 3,260,416 → 3,026,944 B and MemoryPeak 3,309,568 → 3,293,184
+B, both lower. The theme work touches only the frontend bundle and settings
+validation, and adds no measured idle cost.
+
+### Discovery benchmarks
+
+The discovery package source is unchanged from v0.1.2, so these figures
+measure the same pipeline on the v0.1.3 tree. Same command as the v0.1.2
+comparison section:
+
+```sh
+go test -run '^$' -bench BenchmarkDiscovery -benchmem -count=5 -benchtime=200ms ./internal/discovery
+```
+
+| Scenario | v0.1.3 median | v0.1.2 figure | Δ |
+| --- | ---: | ---: | ---: |
+| 5 pairs, 10 aliases | 0.205 ms | 0.211 ms | −2.5% |
+| 25 pairs, 50 aliases | 0.948 ms | 0.945 ms | +0.3% |
+| 50 pairs, 100 aliases, nested Include | 1.935 ms | 2.009 ms | −3.7% |
+| Stress: scan-wide configuration line budget | 18.783 ms | 19.958 ms | −5.9% |
+
+Per-operation allocations are identical to v0.1.2 (1,164 / 5,496 / 11,059
+allocs/op), and the time deltas sit inside the run-to-run noise of these
+in-process benchmarks. The stress case ran 12 iterations per sample; its
+v0.1.2 figure was recorded with `-benchtime=500ms -count=3`, so the stress
+delta spans different calibration parameters and both runs measure the same
+bounded partial-result processing.
+
+### Recursive traversal cost
+
+`BenchmarkRecursiveDiscoveryWalk`, medians of five `-benchtime=100ms`
+runs, same fixtures and budgets as v0.1.2:
+
+| Scenario | Median | B/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| 100 flat key pairs (201 files) | 3.472 ms | 1,327,967 | 16,546 |
+| depth-5 chain, pair + config per level (16 files) | 0.233 ms | 72,704 | 983 |
+| 240 flat pairs, truncated at the 256-candidate budget | 4.726 ms | 1,493,379 | 18,765 |
+| 60 empty subdirectories, root pair + config | 0.270 ms | 35,833 | 688 |
+| 15-deep chain, leaf pair + config | 0.103 ms | 21,912 | 356 |
+| 200 symlinks (alternating dir/file) + config | 0.462 ms | 197,900 | 2,101 |
+| 240 foreign non-SSH files + config | 1.521 ms | 403,640 | 5,134 |
+
+The flat 100-pair figure moved 3.412 → 3.472 ms (+1.8%) against v0.1.2,
+inside the run-to-run noise of these shapes; every other scenario is within
+a few percent of its v0.1.2 value. Directory- and depth-heavy shapes with
+few files stay sub-millisecond, as in v0.1.2.
+
+Reproduce:
+
+```sh
+go test -run '^$' -bench 'BenchmarkRecursiveDiscoveryWalk' \
+  -benchmem -benchtime=100ms -count=5 ./internal/discovery
+```

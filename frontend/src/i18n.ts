@@ -3,7 +3,7 @@ import type { Language } from "./api";
 const en = {
   brand: "SSHScope", overview: "Overview", keys: "Keys", hosts: "Hosts", tunnels: "Tunnels", sources: "Sources", settings: "Settings",
   navigation: "Main navigation", skip: "Skip to content", language: "Language", theme: "Color theme",
-  light: "Light", medium: "Medium", dark: "Dark", russian: "Russian", english: "English",
+  light: "Light", medium: "Graphite", dark: "Dark", nord: "Nord", sand: "Sand", russian: "Russian", english: "English",
   checking: "Checking service", online: "Service online", offline: "Service unreachable",
   version: "Version", signOut: "Sign out", signInTitle: "Open an SSHScope session",
   signInHelp: "Run sshscope in your terminal to sign in automatically.",
@@ -104,7 +104,7 @@ type Messages = { [K in keyof typeof en]: typeof en[K] extends (...args: infer A
 const ru: Messages = {
   brand: "SSHScope", overview: "Обзор", keys: "Ключи", hosts: "Хосты", tunnels: "Туннели", sources: "Источники", settings: "Настройки",
   navigation: "Основная навигация", skip: "К содержимому", language: "Язык", theme: "Цветовая тема",
-  light: "Светлая", medium: "Графитовая", dark: "Тёмная", russian: "Русский", english: "Английский",
+  light: "Светлая", medium: "Графитовая", dark: "Тёмная", nord: "Норд", sand: "Песочная", russian: "Русский", english: "Английский",
   checking: "Проверка службы", online: "Служба работает", offline: "Служба недоступна",
   version: "Версия", signOut: "Выйти", signInTitle: "Откройте сессию SSHScope",
   signInHelp: "Выполните sshscope в терминале для автоматического входа.",
