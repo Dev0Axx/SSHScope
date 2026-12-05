@@ -150,6 +150,11 @@ func TestIncludeLimitsAndCancellation(t *testing.T) {
 	put(t, nested, "middle", []byte("Include conf/last\n"))
 	root := put(t, conf, "config", []byte("Include conf/middle\n"))
 	registered := []sources.Source{{Path: conf, Kind: sources.Directory}}
+	// Recursive discovery reads the nested files directly. They are not named
+	// config and hold no key material, so the All-purpose source rejects them
+	// as configurations; the Include loader still needs their content and
+	// re-reads them through the shared budget. Only config itself survives the
+	// direct pass, which is why the resolver cases below see one extra attempt.
 	tests := []struct {
 		name      string
 		limits    Limits
@@ -157,11 +162,11 @@ func TestIncludeLimitsAndCancellation(t *testing.T) {
 		code      string
 		attempted int
 	}{
-		{"depth", Limits{}, includeresolver.Limits{MaxDepth: 1}, "depth_limit", 3},
-		{"edge count", Limits{}, includeresolver.Limits{MaxIncludes: 1}, "include_budget", 3},
-		{"candidate count", Limits{}, includeresolver.Limits{MaxCandidates: 1}, "candidate_limit", 3},
+		{"depth", Limits{}, includeresolver.Limits{MaxDepth: 1}, "depth_limit", 4},
+		{"edge count", Limits{}, includeresolver.Limits{MaxIncludes: 1}, "include_budget", 4},
+		{"candidate count", Limits{}, includeresolver.Limits{MaxCandidates: 1}, "candidate_limit", 4},
 		{"shared files", Limits{MaxFiles: 3}, includeresolver.Limits{}, "scan_budget", 3},
-		{"shared bytes", Limits{MaxBytes: int64(len("Include conf/middle\n") + 2)}, includeresolver.Limits{}, "too_large", 3},
+		{"shared bytes", Limits{MaxBytes: int64(len("Host last\n") + len("Include conf/last\n") + len("Include conf/middle\n") + 2)}, includeresolver.Limits{}, "too_large", 4},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

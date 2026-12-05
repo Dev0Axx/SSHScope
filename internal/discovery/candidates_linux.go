@@ -9,6 +9,13 @@ import (
 	"sshscope/internal/sources"
 )
 
+// walkLimits bounds each recursive source traversal. The safereader defaults
+// bound the listing and type-checking work per source; candidate reads stay
+// charged against the MaxFiles and MaxBytes budgets. The scan-wide budget
+// accumulates across sources and is never reset between them; cached listings
+// skip the walk and therefore never re-charge it.
+var walkLimits = safereader.WalkLimits{}
+
 type route struct {
 	origin   Origin
 	source   safereader.Source
@@ -22,7 +29,7 @@ type candidate struct {
 
 type listing struct {
 	source safereader.Source
-	names  []string
+	result safereader.WalkResult
 	err    error
 }
 
@@ -31,7 +38,10 @@ func (s *scanState) scanCandidates(registered []sources.Source) error {
 	index := make(map[string]int)
 	listings := make(map[sources.Source]listing)
 	seen := make(map[sources.Source]bool)
+	walkBudget := safereader.NewWalkBudget()
 	fileLimit := false
+	depthReported, directoryReported, entryReported := false, false, false
+	scanDirectoryReported, scanEntryReported := false, false
 	for _, registration := range registered {
 		if err := s.ctx.Err(); err != nil {
 			return err
@@ -53,17 +63,30 @@ func (s *scanState) scanCandidates(registered []sources.Source) error {
 		listKey := sources.Source{Path: registration.Path, Kind: registration.Kind}
 		list, ok := listings[listKey]
 		if !ok {
-			list.source, list.names, list.err = scanner.Candidates(registration, s.limits.MaxFiles+1)
+			list.source, list.result, list.err = scanner.Candidates(s.ctx, registration, walkLimits, walkBudget)
 			listings[listKey] = list
 		}
 		if registration.Kind == "" {
 			s.registerScope(registration, list.source)
 		}
 		if list.err != nil {
+			if err := s.ctx.Err(); err != nil {
+				return err
+			}
 			s.addFileError(loc, "source", list.err)
 		}
+		s.reportWalkLimit(loc, list.result.DepthLimit, &depthReported,
+			"depth_limit", "Source directory depth limit reached")
+		s.reportWalkLimit(loc, list.result.DirectoryLimit, &directoryReported,
+			"directory_budget", "Source directory budget reached")
+		s.reportWalkLimit(loc, list.result.EntryLimit, &entryReported,
+			"entry_budget", "Source entry budget reached")
+		s.reportWalkLimit(loc, list.result.ScanDirectoryLimit, &scanDirectoryReported,
+			"scan_directory_budget", "Scan directory budget reached")
+		s.reportWalkLimit(loc, list.result.ScanEntryLimit, &scanEntryReported,
+			"scan_entry_budget", "Scan entry budget reached")
 
-		for _, name := range list.names {
+		for _, name := range list.result.Files {
 			if err := s.ctx.Err(); err != nil {
 				return err
 			}
@@ -139,4 +162,15 @@ func (s *scanState) scanCandidates(registered []sources.Source) error {
 		}
 	}
 	return nil
+}
+
+// reportWalkLimit records a traversal bound reached during a source walk. Each
+// bound is reported once per scan, mirroring the file budget marker.
+func (s *scanState) reportWalkLimit(location Location, hit bool, reported *bool, code, message string) {
+	if !hit || *reported {
+		return
+	}
+	*reported = true
+	s.result.Truncated = true
+	s.addDiagnostic(location, "limit", code, 0, message)
 }

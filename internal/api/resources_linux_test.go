@@ -323,6 +323,49 @@ func TestScanResponseLimitAndDiagnosticProjection(t *testing.T) {
 	assertFields(t, outWithDiag.Diagnostics[0], "stage", "code", "message", "sourceId", "path")
 }
 
+// TestScanResponseWalkLimitDiagnosticProjection pins the REST API handling of
+// the recursive-discovery traversal limits: every new bound reaches the client
+// with its stable stage/code identifier and the generic limit-stage message, so
+// the frontend can re-derive a user-understandable reason for an incomplete
+// scan. The internal diagnostic text must never leak.
+func TestScanResponseWalkLimitDiagnosticProjection(t *testing.T) {
+	codes := []string{"depth_limit", "directory_budget", "entry_budget", "scan_directory_budget", "scan_entry_budget"}
+	var diagnostics []discovery.Diagnostic
+	for _, code := range codes {
+		diagnostics = append(diagnostics, discovery.Diagnostic{
+			Stage: "limit", Code: code, Message: "internal limit detail that must not leak",
+			Location: discovery.Location{SourceID: "synthetic", Path: "/synthetic/.ssh"},
+		})
+	}
+	w := httptest.NewRecorder()
+	writeScan(w, context.Background(), discovery.Result{Diagnostics: diagnostics, Truncated: true}, false, MaxScanResponseBytes)
+
+	out := parseResponse[struct {
+		Summary     scanSummary
+		Diagnostics []diagnosticDTO
+	}](t, w, 200)
+	if !out.Summary.Truncated || !out.Summary.Partial {
+		t.Fatalf("walk-limit diagnostics did not mark the scan partial/truncated: %+v", out.Summary)
+	}
+	if len(out.Diagnostics) != len(codes) {
+		t.Fatalf("projected %d diagnostics, want %d", len(out.Diagnostics), len(codes))
+	}
+	for i, diagnostic := range out.Diagnostics {
+		if diagnostic.Stage != "limit" {
+			t.Fatalf("diagnostic %d stage = %q, want limit", i, diagnostic.Stage)
+		}
+		if diagnostic.Code != codes[i] {
+			t.Fatalf("diagnostic %d code = %q, want %q (allowlist regression)", i, diagnostic.Code, codes[i])
+		}
+		if diagnostic.Message != diagnosticMessages["limit"] {
+			t.Fatalf("diagnostic %d message = %q, want the generic stage message", i, diagnostic.Message)
+		}
+	}
+	if strings.Contains(w.Body.String(), "internal limit detail") {
+		t.Fatal("scan leaked internal diagnostic text")
+	}
+}
+
 func requireError(t *testing.T, w *httptest.ResponseRecorder, status int, code string) {
 	t.Helper()
 	out := parseResponse[struct{ Error apiError }](t, w, status)

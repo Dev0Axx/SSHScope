@@ -338,7 +338,8 @@ func diagnosticCode(code string) string {
 		"candidate_limit", "depth_limit", "invalid_glob", "invalid_keyword", "missing_value",
 		"extra_equals", "unterminated_quote", "null_byte", "config_line_budget", "config_line_too_long",
 		"config_argument_budget", "scan_budget", "source_budget", "file_budget", "byte_budget",
-		"resource_budget", "diagnostic_budget", "include_budget":
+		"resource_budget", "diagnostic_budget", "include_budget", "directory_budget", "entry_budget",
+		"scan_directory_budget", "scan_entry_budget":
 		return code
 	default:
 		return "scan_diagnostic"

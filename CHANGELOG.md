@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.2
+
+- Recursive discovery: registered directory sources are traversed recursively
+  instead of only one level deep, within a bounded depth of 16 levels,
+  per-source limits of 64 listed directories and 1024 inspected entries, and a
+  shared scan-wide walk budget of 256 directories and 4096 entries. Symbolic
+  links are never followed and mount points are never crossed.
+- Scan diagnostics report each traversal limit with a stable code
+  (`depth_limit`, `directory_budget`, `entry_budget`, `scan_directory_budget`,
+  `scan_entry_budget`) and a localized English and Russian message, so the
+  reason an incomplete scan stopped is visible in the interface.
+- Recursive traversal bounds listing and type-check work per source and per
+  scan without raising the existing content-read budgets. Cached and
+  overlapping sources share one walk and do not re-charge the scan budget.
+- Integration tests serve the full HTTP stack on an isolated loopback
+  endpoint, so they no longer race with or depend on a running SSHScope
+  service.
+- Extended security regression tests cover walk boundaries, symlink and
+  cross-device rejection, traversal-limit diagnostics, and REST projection of
+  the new diagnostic codes.
+- Load testing and updated performance benchmarks for recursive discovery are
+  documented in BENCHMARKS.md.
+
 ## 0.1.1
 
 - Fixed inconsistent appearance of theme and language selectors.

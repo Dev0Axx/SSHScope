@@ -20,7 +20,7 @@ esac
 arch=$1
 binary=$2
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-version=0.1.1
+version=0.1.2
 
 [[ -s $repo/LICENSE && -s $repo/THIRD_PARTY_NOTICES ]] ||
     fail 'LICENSE and THIRD_PARTY_NOTICES are required for release builds'

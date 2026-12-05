@@ -216,6 +216,9 @@ const diagnostics: Record<Language, Record<string, string>> = {
     invalid: "Invalid resource", unsupported: "Unsupported resource", read_failure: "Could not read the file",
     config: "Configuration syntax issue", source: "Source could not be processed", read: "File could not be read",
     key: "Key metadata is unavailable", include: "Include could not be resolved", identity: "IdentityFile could not be linked",
+    depth_limit: "Directory depth limit reached", directory_budget: "Source directory budget reached",
+    entry_budget: "Source entry budget reached", scan_directory_budget: "Scan directory budget reached",
+    scan_entry_budget: "Scan entry budget reached",
     limit: "Discovery limit reached", scan: "Resource could not be processed",
   },
   ru: {
@@ -225,6 +228,9 @@ const diagnostics: Record<Language, Record<string, string>> = {
     invalid: "Некорректный ресурс", unsupported: "Ресурс не поддерживается", read_failure: "Не удалось прочитать файл",
     config: "Ошибка синтаксиса конфигурации", source: "Не удалось обработать источник", read: "Не удалось прочитать файл",
     key: "Метаданные ключа недоступны", include: "Не удалось разрешить Include", identity: "Не удалось сопоставить IdentityFile",
+    depth_limit: "Достигнут предел глубины каталогов", directory_budget: "Достигнут лимит каталогов источника",
+    entry_budget: "Достигнут лимит записей источника", scan_directory_budget: "Достигнут лимит каталогов сканирования",
+    scan_entry_budget: "Достигнут лимит записей сканирования",
     limit: "Достигнут лимит Discovery", scan: "Не удалось обработать ресурс",
   },
 };

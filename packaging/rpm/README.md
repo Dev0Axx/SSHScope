@@ -1,6 +1,6 @@
 # RPM SSHScope для Fedora
 
-Пакет версии 0.1.1 предназначен для прямой установки через DNF. Поддерживаемые
+Пакет версии 0.1.2 предназначен для прямой установки через DNF. Поддерживаемые
 архитектуры — `x86_64` и `aarch64`.
 
 ## Выпуск
@@ -17,8 +17,8 @@
 Из корня репозитория соберите независимые release-бинарники:
 
 ```sh
-./scripts/build-release.sh 0.1.1 x86_64 dist/release/x86_64
-./scripts/build-release.sh 0.1.1 aarch64 dist/release/aarch64
+./scripts/build-release.sh 0.1.2 x86_64 dist/release/x86_64
+./scripts/build-release.sh 0.1.2 aarch64 dist/release/aarch64
 ```
 
 Скрипт устанавливает зависимости по `package-lock.json`, собирает Vite frontend
@@ -43,13 +43,13 @@
 `SSHSCOPE_RPM_RELEASE=2` и прежним бинарником.
 
 Готовый пакет находится в `dist/rpmbuild/RPMS/<arch>/`. На Fedora 45 имя
-выпускного пакета имеет вид `sshscope-0.1.1-1.fc45.x86_64.rpm` либо
-`sshscope-0.1.1-1.fc45.aarch64.rpm`.
+выпускного пакета имеет вид `sshscope-0.1.2-1.fc45.x86_64.rpm` либо
+`sshscope-0.1.2-1.fc45.aarch64.rpm`.
 
 ## Проверка
 
 ```sh
-rpm_file=dist/rpmbuild/RPMS/x86_64/sshscope-0.1.1-1.fc45.x86_64.rpm
+rpm_file=dist/rpmbuild/RPMS/x86_64/sshscope-0.1.2-1.fc45.x86_64.rpm
 rpmlint "$rpm_file"
 rpm -qpl "$rpm_file"
 rpm -qpR "$rpm_file"

@@ -1,4 +1,8 @@
-# SSHScope v0.1.0 benchmarks
+# SSHScope benchmarks
+
+Measurements across releases. Sections are labelled with the release they
+describe; the current release figures are in "v0.1.2 release measurements"
+below. Unless a section says otherwise, figures describe the v0.1.0 baseline.
 
 ## Environment
 
@@ -93,3 +97,185 @@ HTTP, JSON encoding and browser rendering are outside these timings.
 The 50-pair case ran 301–334 iterations per sample. The stress case ran
 26–31 iterations per sample. Stress deliberately exceeds the scan-wide
 configuration budget and measures bounded processing of a partial result.
+
+## Recursive discovery stabilisation (v0.1.2)
+
+Measurements for the recursive directory-traversal feature. Same host and
+toolchain as above: Go 1.27.4, Node.js 22.23.1, Vite 8.4.0, Fedora Linux 45,
+kernel 7.3.6, Intel Core i7-12700H. Every discovery figure is an in-process
+`ScanWithOptions` call on synthetic Ed25519 fixtures generated before the
+timer; HTTP, JSON encoding and browser rendering are outside these timings.
+The v0.1.1 baseline ran from a detached `git worktree` at the `v0.1.1` tag, so
+the working tree was never stashed or reset. The host was not reserved and
+frequencies were not pinned; treat sub-millisecond deltas as bounded
+observations from one run.
+
+### Common discovery path: v0.1.1 against current
+
+`BenchmarkDiscovery` is byte-identical in both trees (flat key pairs plus an
+Include-driven configuration graph), so it measures the shared scan pipeline.
+Figures are medians of five `-benchtime=200ms` runs.
+
+| Scenario | Metric | v0.1.1 | current | Δ |
+| --- | --- | ---: | ---: | ---: |
+| 5 pairs, 10 aliases | ns/op | 196,083 | 210,774 | +7.5% |
+| | B/op | 90,575 | 92,846 | +2.5% |
+| | allocs/op | 1,136 | 1,164 | +2.5% |
+| 25 pairs, 50 aliases | ns/op | 902,409 | 944,658 | +4.7% |
+| | B/op | 431,219 | 441,479 | +2.4% |
+| | allocs/op | 5,386 | 5,496 | +2.0% |
+| 50 pairs, 100 aliases, nested Include | ns/op | 1,950,629 | 2,009,237 | +3.0% |
+| | B/op | 883,785 | 932,397 | +5.5% |
+| | allocs/op | 10,783 | 11,059 | +2.6% |
+
+The time deltas sit inside the run-to-run noise of these in-process
+benchmarks — the five-run ranges overlap and the smallest fixture is the noisiest
+— while the allocation and byte deltas are consistent at +2% to +5.5%. The
+dominant new cost is the walk's per-entry type check: each directory entry is
+opened with `openat2(O_PATH)` and `fstat`-ed to decide descent versus candidate,
+three syscalls per entry. The v0.1.1 `Enumerate` listed a directory with a
+single `Readdirnames` and issued no per-entry syscalls because it never
+recursed. That per-entry check is the price of symlink-safe, mount-safe,
+bounded recursion; it is deliberately not replaced by `d_type` hints, which
+are unreliable on several filesystems and would weaken the boundary guarantee.
+Peak RSS of the benchmark process (`/usr/bin/time -v`, `-benchtime=30x
+-count=3`) was 135,160 KiB for v0.1.1 and 135,928 KiB for current (+0.6%), so
+the regression does not move steady-state memory.
+
+Reproduce:
+
+```sh
+# baseline from a detached worktree at the v0.1.1 tag
+git worktree add --detach /tmp/sshscope-v011 v0.1.1
+cd /tmp/sshscope-v011 && go test -run '^$' -bench 'BenchmarkDiscovery$' \
+  -benchmem -benchtime=200ms -count=5 ./internal/discovery
+# current working tree
+cd /path/to/SSHScope && go test -run '^$' -bench 'BenchmarkDiscovery$' \
+  -benchmem -benchtime=200ms -count=5 ./internal/discovery
+```
+
+### Recursive traversal cost (current)
+
+`BenchmarkRecursiveDiscoveryWalk` measures full scans of the tree shapes that
+recursion introduces. Figures are medians of five `-benchtime=100ms` runs. Each
+fixture is validated once before the measured loop.
+
+| Scenario | Median | B/op | allocs/op |
+| --- | ---: | ---: | ---: |
+| 100 flat key pairs (201 files) | 3.412 ms | 1,327,839 | 16,546 |
+| depth-5 chain, pair + config per level (16 files) | 0.251 ms | 72,712 | 983 |
+| 240 flat pairs, truncated at the 256-candidate budget | 4.364 ms | 1,492,821 | 18,765 |
+| 60 empty subdirectories, root pair + config | 0.270 ms | 35,803 | 688 |
+| 15-deep chain, leaf pair + config | 0.104 ms | 21,917 | 356 |
+| 200 symlinks (alternating dir/file) + config | 0.448 ms | 198,001 | 2,101 |
+| 240 foreign non-SSH files + config | 1.580 ms | 403,624 | 5,135 |
+
+Scan time tracks the number of discovered files (the read stage dominates),
+while directory- and depth-heavy shapes with few files stay sub-millisecond:
+traversal work is bounded by the directory and entry budgets rather than by
+tree shape alone. The recursive benchmark process peaked at 133,672 KiB RSS.
+
+Reproduce:
+
+```sh
+go test -run '^$' -bench 'BenchmarkRecursiveDiscoveryWalk' \
+  -benchmem -benchtime=100ms -count=5 ./internal/discovery
+```
+
+### Memory and resource separation
+
+Over 300 sequential scans of one mixed nested fixture on the current tree, the
+four memory concepts separate cleanly. Live heap and object counts were sampled
+after two `runtime.GC` passes; FDs were counted under `/proc/self/fd`.
+
+| Concept | Value | Meaning |
+| --- | ---: | --- |
+| Total allocated (300 scans) | ~138 MB (~460 KB/scan) | Throughput; fully reclaimable |
+| Live heap (HeapAlloc) | 531,880 → 491,664 B | Flat; −40 KB after GC, no per-scan retention |
+| Peak RSS (process) | ~134 MB | Dominated by the Go runtime and test harness |
+| Open FDs | 7 → 7 | No descriptor leak |
+| Goroutines | 2 → 2 | No goroutine leak |
+
+Total allocation is high but every scan result is reclaimable: live heap and
+live object count return to baseline, and FDs and goroutines are flat across
+the run. No cgroup memory limit applies — the service runs in a per-user
+systemd scope without containerisation, and cgroup counters were not sampled
+for these in-process runs. Cgroup memory and process RSS measure different
+things, as noted above.
+
+## v0.1.2 release measurements
+
+Final artefact and daemon measurements for the v0.1.2 release. Same host,
+toolchain and synthetic fixtures as the stabilisation section above:
+synthetic Ed25519 key pairs, `.example.test` aliases and an Include-driven
+configuration, generated before any measurement. Every runtime measurement
+ran the daemon in a fresh user and network namespace (`unshare` with
+`CLONE_NEWUSER|CLONE_NEWNET`, own uid/gid map, loopback brought up
+in-process) so it could bind `127.0.0.1:8484` without touching the installed
+user service, which was never stopped or modified.
+
+### Artifacts
+
+| Metric | x86_64 | aarch64 |
+| --- | ---: | ---: |
+| Release binary | 10,387,616 B | 9,699,488 B |
+| Fedora 45 RPM, rounded | 3.57 MB | 3.19 MB |
+
+Reproduce with `scripts/build-release.sh 0.1.2 <arch> <dir>` and
+`packaging/rpm/build.sh` per architecture, then `stat -c %s`. The x86_64
+build is byte-reproducible: a rebuild from the release tree produced an
+identical SHA-256. The aarch64 binary is byte-size-identical to the v0.1.0
+artifact because of arm64 linker alignment; its content is verified as
+v0.1.2 by the embedded version string and the recursive-discovery diagnostic
+strings. The JS and CSS assets total 413,051 B uncompressed and 123,055 B
+when compressed separately with `gzip -n -9`.
+
+### Daemon runtime
+
+| Check | Result |
+| --- | ---: |
+| HTTP readiness, median of 10 fresh starts | 3.026 ms |
+| Process RSS at idle, median of 5 samples | 10,148 KiB |
+| Open FDs at idle | 11 |
+| Process CPU at idle, 30 s | 0 ticks observed |
+| systemd MemoryCurrent at idle | 3,260,416 B |
+| systemd MemoryPeak, startup through idle sample | 3,309,568 B |
+
+Readiness follows the v0.1.0 procedure: private XDG home, configuration and
+runtime directory; start the timer before launching `sshscope serve`; poll
+the control socket approximately every 1 ms until it returns the origin,
+then fetch `GET /api/v1/health` on loopback with its canonical Host and stop
+the timer after the successful response. The ten samples spanned
+2.723–5.413 ms.
+
+RSS is the median of five fresh namespace runs sampled one second after
+readiness; the samples spanned 10,060–10,324 KiB. The scope runs below
+reported daemon RSS around 9,520–9,544 KiB, roughly 5% lower; the release
+figure reports the namespace median so readiness, RSS, FD and CPU come from
+one consistent measurement path.
+
+The idle FD count is 11: three standard descriptors, one eventpoll, one
+eventfd, three sockets (HTTP listener, control listener, IPv6 loopback
+reservation), the instance lock, the runtime directory descriptor, and one
+cgroup `cpu.max` descriptor held in this measurement environment. The
+v0.1.0 baseline reported 10 without that descriptor.
+
+CPU is the change in utime plus stime over a 30-second idle window divided
+by `getconf CLK_TCK`; the observed zero is a measurement at one scheduler
+tick of resolution, as in the baseline.
+
+Cgroup values were sampled in separate runs: the daemon was the sole process
+of a transient user scope (`systemd-run --user --scope`) launched through a
+small C launcher that sets up the namespace and `execve`s the daemon, so no
+harness memory contaminates the counters. `memory.current` and
+`memory.peak` were read from the scope one second after the daemon printed
+its ready line; median of three runs (current 2,560,000–3,309,568 B, peak
+3,260,416–3,383,296 B). Cgroup memory and process RSS measure different
+things and were sampled in separate runs, as in the v0.1.0 baseline.
+
+Against the v0.1.0 baseline: readiness 2.89 → 3.026 ms and scan-time
+deltas are within run-to-run noise; idle RSS 10,356 → 10,148 KiB; idle CPU
+0 → 0 ticks; MemoryCurrent 3,760,128 → 3,260,416 B and MemoryPeak
+4,321,280 → 3,309,568 B, both lower. The recursive traversal adds no
+measured idle cost, consistent with the bounded budgets: traversal happens
+during scans, not at rest.

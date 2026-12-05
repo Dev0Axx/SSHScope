@@ -55,7 +55,9 @@ func TestOverlappingRegistrationsAndHashPaths(t *testing.T) {
 	}
 	result, err := ScanWithOptions(context.Background(), registered, Options{HomeDir: home,
 		IncludeLimits: includeresolver.Limits{MaxCandidates: 7}})
-	if err != nil || result.Truncated || result.FilesAttempted != 4 || len(result.Configurations) != 2 ||
+	// Recursive discovery reports directory structure through the walk itself:
+	// directory entries no longer become read candidates of their own.
+	if err != nil || result.Truncated || result.FilesAttempted != 3 || len(result.Configurations) != 2 ||
 		len(result.Keys) != 1 || len(result.Keys[0].Files) != 1 || len(result.Keys[0].Files[0].Origins) != 2 ||
 		len(result.Identities) != 1 || result.Identities[0].Status != IdentityResolved {
 		t.Fatalf("overlap produced duplicate work, lost provenance or failed to bind: %v (files=%d)", err, result.FilesAttempted)

@@ -6,7 +6,7 @@ SSHScope is a local, read-only browser interface for inventorying OpenSSH keys a
 
 [Releases](https://github.com/Dev0Axx/SSHScope/releases) · [Русский](README.ru.md)
 
-**v0.1.0 measurements:** 10.38 MB binary / 3.56 MB RPM (x86_64) · 10.1 MiB idle RSS · 2.89 ms median HTTP readiness · no required cloud service or external database.
+**v0.1.2 measurements:** 10.39 MB binary / 3.57 MB RPM (x86_64) · 9.9 MiB idle RSS · 3.03 ms median HTTP readiness · recursive resource discovery · no required cloud service or external database.
 
 ## Project Vision
 
@@ -28,14 +28,15 @@ SSHScope currently provides official packages for Fedora Linux. Fedora is the fi
 | Automation | CLI for core operations, machine-readable output and scripting. |
 | Distribution | RPM and DEB for amd64 and arm64, automated builds and releases. |
 
-This is a preliminary roadmap. The v0.1.0 features are listed separately below.
+This is a preliminary roadmap. The features of the current release are listed separately below.
 
-## Features v0.1.0
+## Features
 
 - **Overview** shows the last scan, key and host counts, and diagnostics.
 - **Keys** groups matching public and private key files by fingerprint. It shows key metadata, certificates, and declared host bindings.
 - **Hosts** shows literal aliases and declared parameters, including `Include`, `IdentityFile`, `ProxyJump`, and forwarding directives.
 - **Sources** lets you register files and directories or change which ones are scanned.
+- **Recursive discovery** traverses registered directory sources into nested subdirectories, within a bounded depth of 16 levels, per-source limits of 64 listed directories and 1024 inspected entries, and a shared scan-wide walk budget of 256 directories and 4096 entries. Symbolic links are never followed, mount points are never crossed, and every reached limit is reported as a localized English or Russian diagnostic.
 - **Settings** provides English and Russian translations, three themes, and session controls.
 - **Desktop and CLI** open an authenticated browser tab through the user systemd service.
 
@@ -60,8 +61,8 @@ These screenshots use generated test keys and a synthetic OpenSSH configuration.
 Download the RPM for your architecture from [GitHub Releases](https://github.com/Dev0Axx/SSHScope/releases). Compare its SHA-256 digest with the release notes and install the downloaded file with administrator privileges:
 
 ```sh
-sha256sum ./sshscope-0.1.1-1.fc45.x86_64.rpm
-dnf install ./sshscope-0.1.1-1.fc45.x86_64.rpm
+sha256sum ./sshscope-0.1.2-1.fc45.x86_64.rpm
+dnf install ./sshscope-0.1.2-1.fc45.x86_64.rpm
 ```
 
 On ARM64, use the file ending in `.aarch64.rpm`. For migration from SSH Manager, stop its old user service with `systemctl --user disable --now ssh-manager.service` to release port 8484. Use the old checkout’s installer for optional removal. To migrate settings, copy `ssh-manager/settings.json` to `sshscope/settings.json` in your XDG config directory before launching SSHScope, if the destination does not exist. SSHScope leaves the old files intact.
@@ -95,7 +96,7 @@ The build uses Go 1.27.4 or a compatible newer version, Node.js 22.12+ on the 22
 
 ```sh
 arch=$(uname -m)
-./scripts/build-release.sh 0.1.1 "$arch" "dist/release/$arch"
+./scripts/build-release.sh 0.1.2 "$arch" "dist/release/$arch"
 "dist/release/$arch/sshscope" --version
 "dist/release/$arch/sshscope" serve
 ```
@@ -106,7 +107,7 @@ In another terminal in the same user session, run `"dist/release/$arch/sshscope"
 
 A single Go process serves the embedded React interface over loopback HTTP and listens on a private Unix socket. The CLI uses that socket to obtain a short-lived, single-use browser launch. Browser sessions expire on restart. SSHScope checks the origin and scope of requests and keeps private key contents out of browser responses.
 
-Scans read registered files through Linux `openat2`, reject symlinks in those paths, and apply resource limits. SSHScope never executes SSH configuration commands. Application settings are stored separately using XDG directories. See the [architecture](ARCHITECTURE.md), [API contract](API.md), and [backend report](BACKEND_REPORT.md) for details.
+Scans read registered files through Linux `openat2`, reject symlinks in those paths, walk directory sources recursively within bounded depth, per-source directory and entry limits, and a shared scan-wide walk budget, and apply resource limits. SSHScope never executes SSH configuration commands. Application settings are stored separately using XDG directories. See the [architecture](ARCHITECTURE.md), [API contract](API.md), and [backend report](BACKEND_REPORT.md) for details.
 
 ## Known limitations
 
@@ -123,19 +124,19 @@ SSHScope is released under the [MIT License](LICENSE). See [third-party notices]
 
 Daemon timings were taken on Fedora 45 x86_64 and exclude the browser. ARM64 measurements cover artifact sizes only. See [BENCHMARKS.md](BENCHMARKS.md) for the environment and reproduction details.
 
-JS and CSS: 411,794 B raw and 122,849 B gzip. Idle: 10 FDs, MemoryCurrent 3,760,128 B and MemoryPeak 4,321,280 B in a separate run. Discovery of 5 / 25 / 50 pairs: 0.193 / 0.931 / 1.924 ms. Line-budget stress scan: 19.958 ms. After 1,000 requests, RSS was 16,808 KiB and the FD count returned to 10 after two seconds.
+v0.1.2 figures: JS and CSS: 413,051 B raw and 123,055 B gzip. Idle: 11 FDs, 0 CPU ticks over 30 s, MemoryCurrent 3,260,416 B and MemoryPeak 3,309,568 B in separate scope runs. Median HTTP readiness 3.026 ms over 10 fresh starts. Discovery of 5 / 25 / 50 pairs: 0.211 / 0.945 / 2.009 ms. Recursive traversal of 100 flat key pairs: 3.412 ms; depth- and directory-heavy shapes stay sub-millisecond under the bounded budgets.
 
 ### Performance targets for v1.0
 
 These are engineering targets. Actual results depend on the hardware and workload.
 
-| Metric | v0.1.0 | v1.0 target |
-| --- | ---: | ---: |
-| Binary / RPM x86_64 | 10.38 / 3.56 MB | ≤ 15 / 5 MB |
-| Binary / RPM aarch64 | 9.70 / 3.18 MB | ≤ 15 / 5 MB |
-| Idle RSS | 10.1 MiB | ≤ 30 MiB |
-| Idle CPU | 0% (30 s) | ≤ 0.1% |
-| HTTP readiness | 2.89 ms | ≤ 100 ms |
-| Scan 50 key pairs | 1.924 ms | ≤ 20 ms |
-| External databases | 0 | 0 |
-| Required outbound requests | 0 | 0 |
+| Metric | v0.1.0 | v0.1.2 | v1.0 target |
+| --- | ---: | ---: | ---: |
+| Binary / RPM x86_64 | 10.38 / 3.56 MB | 10.39 / 3.57 MB | ≤ 15 / 5 MB |
+| Binary / RPM aarch64 | 9.70 / 3.18 MB | 9.70 / 3.19 MB | ≤ 15 / 5 MB |
+| Idle RSS | 10.1 MiB | 9.9 MiB | ≤ 30 MiB |
+| Idle CPU | 0% (30 s) | 0% (30 s) | ≤ 0.1% |
+| HTTP readiness | 2.89 ms | 3.03 ms | ≤ 100 ms |
+| Scan 50 key pairs | 1.924 ms | 2.009 ms | ≤ 20 ms |
+| External databases | 0 | 0 | 0 |
+| Required outbound requests | 0 | 0 | 0 |
